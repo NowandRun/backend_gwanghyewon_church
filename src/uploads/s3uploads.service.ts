@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import {
   S3Client,
   PutObjectCommand,
@@ -17,17 +17,8 @@ export class S3UploadsService {
   private readonly MAX_DAILY_UPLOADS = 50; // 🚀 하루 제한 설정
 
   constructor(
-    @Inject('UPLOADS_OPTIONS')
-    private readonly options: S3UploadsModuleOptions,
-  ) {
-    this.s3 = new S3Client({
-      region: options.region,
-      credentials: {
-        accessKeyId: options.accessKeyId,
-        secretAccessKey: options.secretAccessKey,
-      },
-    });
-  }
+    @Optional() @Inject('UPLOADS_OPTIONS') private readonly options?: S3UploadsModuleOptions,
+  ) {}
 
   async checkFileExists(fileName: string, boardType: BoardType): Promise<boolean> {
     const decodedName = decodeURIComponent(fileName);
