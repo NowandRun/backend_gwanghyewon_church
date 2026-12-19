@@ -1,5 +1,6 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import { S3UploadsService } from './s3uploads.service';
+import { UploadsService } from './uploads.service';
 
 export interface S3UploadsModuleOptions {
   bucket: string;
@@ -26,9 +27,10 @@ export class S3UploadsModule {
           useFactory: options.useFactory,
           inject: options.inject || [],
         },
+        UploadsService,
         S3UploadsService,
       ],
-      exports: [S3UploadsService],
+      exports: [UploadsService, S3UploadsService],
     };
   }
 }
