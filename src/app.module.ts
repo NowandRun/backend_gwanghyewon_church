@@ -16,6 +16,24 @@ import { ChurchInformationBoardsModule } from './churchInformation/churchInforma
 import { ChurchBulletinBoardModule } from './churchBulletin/churchBulletinBoard.module';
 import { MainPopupBoardsModule } from './MainPopup/mainPopupBoard.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { S3UploadsModule } from './uploads/s3uploads.module';
+
+// 🚀 스토리지 타입에 따라 app.module에 등록할 모듈을 동적으로 결정합니다.
+const storageType = process.env.STORAGE_TYPE || 'local';
+
+const uploadStorageModule =
+  storageType === 's3'
+    ? S3UploadsModule.forRootAsync({
+        imports: [ConfigModule],
+        useFactory: (config: ConfigService) => ({
+          bucket: config.get('AWS_BUCKET'),
+          region: config.get('AWS_REGION'),
+          accessKeyId: config.get('AWS_ACCESS_KEY_ID'),
+          secretAccessKey: config.get('AWS_SECRET_ACCESS_KEY'),
+        }),
+        inject: [ConfigService],
+      })
+    : UploadsModule; // 홈서버/로컬용 모듈
 
 @Module({
   imports: [
@@ -92,17 +110,7 @@ import { UploadsModule } from './uploads/uploads.module';
       privateKey: process.env.PRIVATE_KEY,
       privateKeyExpiresIn: process.env.PRIVATE_KEY_EXPIRES_IN,
     }),
-    /* S3UploadsModule.forRootAsync({
-      imports: [ConfigModule],
-      useFactory: (config: ConfigService) => ({
-        bucket: config.get('AWS_BUCKET'),
-        region: config.get('AWS_REGION'),
-        accessKeyId: config.get('AWS_ACCESS_KEY_ID'),
-        secretAccessKey: config.get('AWS_SECRET_ACCESS_KEY'),
-      }),
-      inject: [ConfigService],
-    }), */
-    UploadsModule,
+    uploadStorageModule,
     UsersModule,
     AuthModule,
     CommonModule,

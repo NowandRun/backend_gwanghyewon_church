@@ -110,7 +110,7 @@ export class UploadsService {
       fs.writeFileSync(filePath, file.buffer);
 
       return {
-        url: `https://wavenexusforwebsite.serveirc.com/uploads/${relativePath}`,
+        url: `https://wavenexusforghw.serveirc.com/uploads/${relativePath}`,
       };
     } catch (error) {
       console.error(error);
@@ -123,10 +123,8 @@ export class UploadsService {
     try {
       if (!fileUrl) return;
 
-      const baseUrl = 'https://wavenexusforwebsite.serveirc.com/uploads/';
-      const relativePath = fileUrl.includes(baseUrl)
-        ? fileUrl.split(baseUrl)[1]
-        : fileUrl.split('/uploads/')[1];
+      // 🚀 domain/protocol 변화에 유연하게 대응하도록 /uploads/ 기준 분할
+      const relativePath = fileUrl.includes('/uploads/') ? fileUrl.split('/uploads/')[1] : fileUrl;
 
       if (!relativePath) return;
 
@@ -135,10 +133,41 @@ export class UploadsService {
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
         console.log(`홈서버 파일 삭제 성공: ${relativePath}`);
+      } else {
+        console.warn(`삭제할 파일이 지정된 경로에 존재하지 않음: ${filePath}`);
       }
     } catch (error) {
       console.error('홈서버 파일 삭제 중 오류:', error);
     }
+  }
+
+  async checkFileExists(fileName: string, boardType: BoardType): Promise<boolean> {
+    const decodedName = decodeURIComponent(fileName);
+    // 게시판 경로: /app/uploads/boards/{boardType}
+    const boardDir = join(this.uploadBasePath, 'boards', boardType);
+
+    if (!fs.existsSync(boardDir)) return false;
+
+    // 하위 날짜/폴더 내 동일 원본 파일명을 가진 파일이 있는지 검색하는 헬퍼 메서드
+    return this.findFileRecursively(boardDir, decodedName);
+  }
+
+  private findFileRecursively(dirPath: string, fileName: string): boolean {
+    if (!fs.existsSync(dirPath)) return false;
+    const items = fs.readdirSync(dirPath, { withFileTypes: true });
+
+    for (const item of items) {
+      const fullPath = join(dirPath, item.name);
+      if (item.isDirectory()) {
+        if (this.findFileRecursively(fullPath, fileName)) return true;
+      } else if (item.isFile()) {
+        // 타임스탬프 고유 ID가 붙은 파일(1713123456789_파일명)이나 동일 파일명 비교
+        if (item.name === fileName || item.name.endsWith(`_${fileName}`)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   // 폴더 내부의 모든 파일 용량을 재귀적으로 합산하는 헬퍼 메서드

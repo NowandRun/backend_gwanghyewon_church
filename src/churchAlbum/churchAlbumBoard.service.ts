@@ -26,7 +26,7 @@ export class ChurchAlbumBoardService {
   /**
    * 삭제 전 S3 URL 추출: 썸네일 및 blocks 내부에 포함된 모든 S3 링크를 찾습니다.
    */
-  private extractAllS3Urls(board: { blocks?: any; thumbnailUrl?: string }): string[] {
+  /* private extractAllS3Urls(board: { blocks?: any; thumbnailUrl?: string }): string[] {
     const urls: string[] = [];
 
     // 1. 명시적인 thumbnailUrl 처리
@@ -54,6 +54,35 @@ export class ChurchAlbumBoardService {
     }
 
     // 3. 중복 제거 및 비정상적인 값 필터링 (http로 시작하는 것만)
+    return [...new Set(urls)].filter((url) => url.startsWith('http'));
+  } */
+
+  /**
+   * 게시글 수정/삭제 전 홈서버 파일 URL 추출: 썸네일 및 blocks 내 홈서버 업로드 링크 정제
+   */
+  private extractAllHomeServerUrls(board: { blocks?: any; thumbnailUrl?: string }): string[] {
+    const urls: string[] = [];
+
+    // 1. 명시적인 thumbnailUrl 처리
+    if (board.thumbnailUrl && typeof board.thumbnailUrl === 'string') {
+      urls.push(board.thumbnailUrl.trim());
+    }
+
+    // 2. blocks 데이터 내 홈서버 URL 추출 (S3 도메인 정규식 -> 홈서버 URL/uploads/ 패턴으로 변경)
+    if (board.blocks) {
+      const contentStr =
+        typeof board.blocks === 'string' ? board.blocks : JSON.stringify(board.blocks);
+
+      // 🚀 홈서버 URL 패턴 또는 /uploads/ 로 시작하는 주소 정규식
+      const homeServerUrlPattern = /https?:\/\/[a-z0-9.-]+\/uploads\/[^"'\s\\]+/g;
+      const found = contentStr.match(homeServerUrlPattern);
+
+      if (found) {
+        const sanitized = found.map((url) => url.replace(/[\\\\"']/g, '').trim());
+        urls.push(...sanitized);
+      }
+    }
+
     return [...new Set(urls)].filter((url) => url.startsWith('http'));
   }
 
@@ -147,8 +176,8 @@ export class ChurchAlbumBoardService {
         return { ok: false, error: '권한이 없습니다.' };
       }
 
-      const oldUrls = this.extractAllS3Urls(board);
-      const newUrls = this.extractAllS3Urls(dto);
+      const oldUrls = this.extractAllHomeServerUrls(board);
+      const newUrls = this.extractAllHomeServerUrls(dto);
 
       await this.boardRepo.save({ ...board, ...dto });
 
@@ -196,7 +225,7 @@ export class ChurchAlbumBoardService {
 
       // S3 파일 삭제 처리
       for (const board of boards) {
-        const urlsToDelete = this.extractAllS3Urls(board);
+        const urlsToDelete = this.extractAllHomeServerUrls(board);
         for (const url of urlsToDelete) {
           await this.uploadsService.deleteFile(url);
         }

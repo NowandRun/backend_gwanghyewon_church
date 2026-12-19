@@ -29,6 +29,31 @@ export class S3UploadsService {
     });
   }
 
+  async checkFileExists(fileName: string, boardType: BoardType): Promise<boolean> {
+    const decodedName = decodeURIComponent(fileName);
+    const prefix = `boards/${boardType}/`;
+
+    try {
+      const listCommand = new ListObjectsV2Command({
+        Bucket: this.options.bucket,
+        Prefix: prefix,
+      });
+      const objects = await this.s3.send(listCommand);
+
+      if (!objects.Contents) return false;
+
+      // S3 Key 중 원본 파일명과 일치하는 파일이 있는지 체크
+      return objects.Contents.some((obj) => {
+        if (!obj.Key) return false;
+        const keyFileName = obj.Key.split('/').pop() || '';
+        return keyFileName === decodedName || keyFileName.endsWith(`_${decodedName}`);
+      });
+    } catch (error) {
+      console.error('S3 파일 존재 체크 중 오류:', error);
+      return false;
+    }
+  }
+
   async s3uploadFile(file: Express.Multer.File, boardType: BoardType) {
     const decodedName = decodeURIComponent(file.originalname);
     const extension = extname(decodedName).toLowerCase();
