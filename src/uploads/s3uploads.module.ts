@@ -1,8 +1,5 @@
-// src/uploads/uploads.module.ts
-
 import { DynamicModule, Global, Module } from '@nestjs/common';
-import { UploadsService } from './uploads.service';
-import { UploadsController } from './uploads.controller';
+import { S3UploadsService } from './s3uploads.service';
 
 export interface S3UploadsModuleOptions {
   bucket: string;
@@ -22,17 +19,16 @@ export class S3UploadsModule {
     return {
       global: true,
       module: S3UploadsModule,
-      imports: options.imports,
-      controllers: [UploadsController], // 👈 이거 추가
+      imports: options.imports || [],
       providers: [
         {
           provide: 'UPLOADS_OPTIONS',
           useFactory: options.useFactory,
           inject: options.inject || [],
         },
-        UploadsService,
+        S3UploadsService,
       ],
-      exports: [UploadsService],
+      exports: [S3UploadsService],
     };
   }
 }
